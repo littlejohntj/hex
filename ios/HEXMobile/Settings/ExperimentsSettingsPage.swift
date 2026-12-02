@@ -12,6 +12,7 @@ struct ExperimentsSettingsPage: View {
     #endif
     @State private var adaptiveTouchStatus = AdaptiveTouchStatus.sessionOnly
     @State private var confirmingTouchReset = false
+    @State private var confirmingDuoReset = false
 
     private func toggleBinding(_ get: @escaping () -> Bool, _ set: @escaping (Bool) -> Void) -> Binding<Bool> {
         Binding(
@@ -39,6 +40,11 @@ struct ExperimentsSettingsPage: View {
     private var adaptiveTouchOn: Bool {
         _ = revision
         return AdaptiveTouchSettings().isEnabled
+    }
+
+    private var duoOneHandedOn: Bool {
+        _ = revision
+        return FullKeyboardSettings().duoOneHandedLayout
     }
 
     private var keyboardThemesOn: Bool {
@@ -256,8 +262,56 @@ struct ExperimentsSettingsPage: View {
                 SettingsToggleRow(
                     title: String(localized: "Join the keyboard when unfolded"),
                     detail: String(localized: "On the iPhone Duo unfolded, keeps the keys on one keyboard instead of splitting them"),
-                    isOn: keyboardBinding(\.joinsKeyboardWhenUnfolded)
+                    isOn: toggleBinding(
+                        { FullKeyboardSettings().joinsKeyboardWhenUnfolded },
+                        { enabled in
+                            let settings = FullKeyboardSettings()
+                            settings.joinsKeyboardWhenUnfolded = enabled
+                            if enabled { settings.duoOneHandedLayout = false }
+                        }
+                    )
                 )
+
+                SettingsDivider()
+
+                SettingsToggleRow(
+                    title: String(localized: "One-handed Duo layout"),
+                    detail: String(localized: "On the iPhone Duo unfolded, draws a resizable one-handed keyboard with left/right hand switching"),
+                    isOn: toggleBinding(
+                        { FullKeyboardSettings().duoOneHandedLayout },
+                        { enabled in
+                            let settings = FullKeyboardSettings()
+                            settings.duoOneHandedLayout = enabled
+                            if enabled { settings.joinsKeyboardWhenUnfolded = false }
+                        }
+                    )
+                )
+
+                if duoOneHandedOn {
+                    SettingsDivider()
+
+                    Button {
+                        confirmingDuoReset = true
+                    } label: {
+                        Text(String(localized: "Reset one-handed layout"))
+                            .font(.body)
+                            .foregroundStyle(HexTheme.danger)
+                            .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+                            .padding(.horizontal, 16)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .confirmationDialog(
+                        String(localized: "Reset one-handed layout?"),
+                        isPresented: $confirmingDuoReset,
+                        titleVisibility: .visible
+                    ) {
+                        Button(String(localized: "Reset one-handed layout"), role: .destructive) {
+                            DuoOneHandedPreferences.resetAll()
+                            revision += 1
+                        }
+                    }
+                }
             }
         }
     }

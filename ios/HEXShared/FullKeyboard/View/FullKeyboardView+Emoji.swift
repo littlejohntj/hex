@@ -314,7 +314,7 @@ extension FullKeyboardView {
         let layout = engine.layout
         let m = layout.metrics
         if let panel = emojiPanel {
-            panel.frame = routedTarget.isSearching ? content : bounds
+            panel.frame = (routedTarget.isSearching || isDuoOneHandedActive) ? content : bounds
             panel.metrics = m
             panel.horizontalInset = layout.horizontalInset
             panel.lettersTitle = layout.language.lettersKeyLabel
@@ -324,14 +324,14 @@ extension FullKeyboardView {
             // nowhere, so there is no key to sit under.
             let underEmojiKey = emojiLettersUnderEmojiKeyOverride ?? FullKeyboardSettings().emojiLettersUnderEmojiKey
             panel.emojiKeyFrame = underEmojiKey && !routedTarget.isSearching
-                ? layout.key(.emoji)?.frame.offsetBy(dx: 0, dy: lift)
+                ? layout.key(.emoji)?.frame.offsetBy(dx: 0, dy: isDuoOneHandedActive ? 0 : lift)
                 : nil
         }
         let inset = layout.horizontalInset
         // Centred on the strip's words' line, as the emoji panel's top row.
         let band = m.stripLineBand
-        emojiSearchField?.frame = CGRect(x: inset, y: m.stripTop + lift + band.top, width: bounds.width - 2 * inset, height: band.height)
-        emojiResults?.frame = CGRect(x: inset + m.side, y: 0, width: bounds.width - 2 * (inset + m.side), height: lift)
+        emojiSearchField?.frame = CGRect(x: content.minX + inset, y: content.minY + m.stripTop + band.top, width: content.width - 2 * inset, height: band.height)
+        emojiResults?.frame = CGRect(x: content.minX + inset + m.side, y: 0, width: content.width - 2 * (inset + m.side), height: lift)
     }
 
     // MARK: - Strip

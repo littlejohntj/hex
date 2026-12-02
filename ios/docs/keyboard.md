@@ -1030,6 +1030,18 @@ from its screen's, with the iPhone's portrait bottom row (123 and the globe to z
 right edge, the emoji key on x's column when the globe shows, space after them,
 return from m). Off, nothing changes.
 
+Settings › Labs › One-handed Duo layout (off by default, `experiments.duoOneHandedLayout`,
+App Group; mutually exclusive with Join the keyboard when unfolded in Settings) draws a
+resizable one-handed keyboard on both unfolded Duo postures (`unfoldedWide` and
+`unfoldedTall`; the cover screen stays unchanged). Each unfolded posture saves independent
+left- and right-hand frames and canvas heights (`DuoOneHandedLayout.swift`,
+`settings.duoOneHandedLayout` in the App Group; left hand mirrors right on first use). Two floating glass controls sit on
+the opposite side to flip hands or open the drag/resize overlay (`DuoLayoutEditorView.swift`:
+corner and edge resize handles, drag-to-move, five canvas height steps, and Snap to grid on
+by default). Keys and the 44 pt Duo strip scale smoothly into the chosen rectangle
+(`KeyboardMetrics.scaledForDuoOneHanded(toHeight:)`) while keeping full-size 36 pt strip
+controls and unsplit number pads.
+
 ## iPad
 
 The app is iPhone-only (`TARGETED_DEVICE_FAMILY` 1), but iPadOS runs its keyboard

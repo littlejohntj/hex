@@ -47,6 +47,26 @@ extension FullKeyboardView {
         setNeedsLayout()
     }
 
+    /// Settings › Labs › One-handed Duo layout: enables the resizable one-handed keyboard
+    /// on the Duo unfolded, reloading the saved profile for the current posture/hand.
+    func syncDuoOneHandedLayout() {
+        let enabled = FullKeyboardSettings().duoOneHandedLayout
+        let changed = enabled != duoOneHanded.isEnabled
+        duoOneHanded.isEnabled = enabled
+        if let profile = activeDuoProfile {
+            ensureDuoProfileLoaded(profile, force: !isEditingDuoLayout)
+        } else if duoOneHanded.loadedProfile != nil {
+            duoOneHanded.loadedProfile = nil
+            finishDuoLayoutEditing(save: false)
+        }
+        guard changed else { return }
+        plane.cancelAllTouches()
+        dismissStyleMenu()
+        applyAppearance()
+        setNeedsLayout()
+        onPreferredHeightChange?()
+    }
+
     /// Settings › Labs › Dvorak punctuation keys: English's Dvorak letters gain comma,
     /// period and semicolon keys. No row changes height, so the host is asked for nothing.
     func syncDvorakPunctuation() {

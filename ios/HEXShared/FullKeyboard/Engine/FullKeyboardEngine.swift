@@ -151,6 +151,11 @@ final class FullKeyboardEngine {
     var joinsUnfoldedKeyboard = false {
         didSet { if joinsUnfoldedKeyboard != oldValue { rebuildLayout(cause: "join_unfolded") } }
     }
+    /// Settings › Labs › One-handed Duo layout (off by default): resizable one-handed keyboard
+    /// on the Duo unfolded.
+    var duoOneHanded = false {
+        didSet { if duoOneHanded != oldValue { rebuildLayout(cause: "duo_one_handed") } }
+    }
     /// Settings › Labs › Dvorak punctuation keys (off by default): English's Dvorak
     /// letters gain comma and period on row 1 and a semicolon by the space bar, which type
     /// `<`, `>` and `:` with shift.
@@ -1437,6 +1442,7 @@ final class FullKeyboardEngine {
             pad: pad,
             numberRow: hasNumberRow,
             joinsUnfoldedKeyboard: joinsUnfoldedKeyboard,
+            duoOneHanded: duoOneHanded,
             dvorakPunctuation: dvorakPunctuation,
             commaPeriodKeys: commaPeriodKeys,
             availableHeight: availableHeight

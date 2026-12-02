@@ -158,6 +158,9 @@ final class FullKeyboardView: UIView {
     /// From the emoji key to the panel's suggestions laid out, for probes.
     var lastEmojiPanelLatency: TimeInterval?
 
+    /// One-handed Duo layout state and floating controls (Settings › Labs; FullKeyboardView+DuoOneHanded.swift).
+    var duoOneHanded = DuoOneHandedState()
+
     /// Exposed so unit tests can verify lazy allocation and teardown of the Metal recording panel.
     var hasAllocatedRecordingPanel: Bool { recordingPanel != nil }
 
@@ -301,6 +304,7 @@ final class FullKeyboardView: UIView {
         syncHexPlacement()
         syncNumberRow()
         syncJoinsUnfoldedKeyboard()
+        syncDuoOneHandedLayout()
         syncDvorakPunctuation()
         syncCommaPeriodKeys()
         refreshEmojiKey()
@@ -366,7 +370,7 @@ final class FullKeyboardView: UIView {
     private var keysHeight: CGFloat {
         KeyboardLayout.height(
             for: orientation, posture: engine.posture, phoneSize: engine.phoneSize, pad: engine.pad, numberRow: engine.hasNumberRow
-        )
+        ) + duoCanvasHeightDelta
     }
 
     /// Room above the strip for the emoji search results. The strip itself keeps its height in
@@ -400,8 +404,17 @@ final class FullKeyboardView: UIView {
         engine.windowInset = inset
         engine.pad = pad
         self.padOrientation = padOrientation
+        if let profile = activeDuoProfile {
+            ensureDuoProfileLoaded(profile)
+        } else if duoOneHanded.loadedProfile != nil {
+            duoOneHanded.loadedProfile = nil
+            finishDuoLayoutEditing(save: false)
+        }
         syncGlobe()
-        if postureChanges { refreshStrip() }
+        if postureChanges {
+            applyAppearance()
+            refreshStrip()
+        }
         if heightChanges { onPreferredHeightChange?() }
     }
 
@@ -609,6 +622,7 @@ final class FullKeyboardView: UIView {
         syncHexPlacement()
         syncNumberRow()
         syncJoinsUnfoldedKeyboard()
+        syncDuoOneHandedLayout()
         syncDvorakPunctuation()
         syncCommaPeriodKeys()
         refreshEmojiKey()
@@ -714,6 +728,7 @@ final class FullKeyboardView: UIView {
     /// The keyboard came on screen for a (possibly new) field.
     func prepareForField() {
         stripView.appearing = true
+        finishDuoLayoutEditing(save: false)
         closeEmojiPanel()
         refreshLanguageSignals()
         syncSettings()
@@ -738,6 +753,9 @@ final class FullKeyboardView: UIView {
     /// Frees non-essential UI and Metal drawables when the extension approaches its memory ceiling.
     func handleMemoryWarning() {
         dismissStyleMenu()
+        if !isEditingDuoLayout {
+            tearDownDuoLayoutEditor()
+        }
         if !engine.isTrackpadActive {
             trackpadHaptics.tearDown()
         }
@@ -775,20 +793,22 @@ final class FullKeyboardView: UIView {
         super.layoutSubviews()
         syncPosture()
         let isLandscape = orientation == .landscape
+        let lift = appliedLift
+        let content = computeContentRect(lift: lift)
+        let duoActive = isDuoOneHandedActive
         engine.typingLog?.viewGeometry(size: bounds.size, safeArea: safeAreaInsets)
         engine.orientation = orientation
-        engine.horizontalInset = isLandscape ? max(safeAreaInsets.left, safeAreaInsets.right) : 0
-        engine.width = bounds.width
-        let lift = appliedLift
-        engine.availableHeight = bounds.height - lift
+        engine.horizontalInset = duoActive ? 0 : (isLandscape ? max(safeAreaInsets.left, safeAreaInsets.right) : 0)
+        engine.duoOneHanded = duoActive
+        engine.width = content.width
+        engine.availableHeight = content.height
         engine.typingLog?.commitGeometry()
         let layout = engine.layout
 
-        let content = CGRect(x: 0, y: lift, width: bounds.width, height: bounds.height - lift)
         plane.frame = content
         callout.frame = content
         accentCallout.frame = content
-        stripView.frame = layout.stripFrame.offsetBy(dx: 0, dy: lift)
+        stripView.frame = layout.stripFrame.offsetBy(dx: content.minX, dy: content.minY)
         selectionStrip.frame = stripView.frame
         stripView.slotFrames = layout.stripSlotFrames.map { $0.offsetBy(dx: -layout.stripFrame.minX, dy: -layout.stripFrame.minY) }
         stripView.pillInset = layout.metrics.stripInset
@@ -811,7 +831,7 @@ final class FullKeyboardView: UIView {
         if let hex = layout.key(.hex) {
             hexKey.inStrip = hex.row < 0
             // Bounds and centre: the key may be mid-scale as the recording bar comes and goes.
-            let hit = hex.hitFrame.offsetBy(dx: 0, dy: lift)
+            let hit = hex.hitFrame.offsetBy(dx: content.minX, dy: content.minY)
             hexKey.bounds = CGRect(origin: .zero, size: hit.size)
             hexKey.center = CGPoint(x: hit.midX, y: hit.midY)
             hexKey.keycapFrame = hex.frame.offsetBy(dx: -hex.hitFrame.minX, dy: -hex.hitFrame.minY)
@@ -819,7 +839,7 @@ final class FullKeyboardView: UIView {
         }
         if let globe = layout.key(.globe), emojiPanel == nil || routedTarget.isSearching {
             globeButton.isHidden = false
-            globeButton.frame = globe.hitFrame.offsetBy(dx: 0, dy: lift)
+            globeButton.frame = globe.hitFrame.offsetBy(dx: content.minX, dy: content.minY)
         } else {
             globeButton.isHidden = true
         }
@@ -834,21 +854,23 @@ final class FullKeyboardView: UIView {
         }
         if let menu = styleMenu, let hex = layout.key(.hex) {
             menu.frame = bounds
-            menu.anchor = hex.frame
+            menu.anchor = hex.frame.offsetBy(dx: content.minX, dy: content.minY)
         }
         livePreview.layout()
+        layoutDuoOneHandedControls(content: content, lift: lift)
         plane.setNeedsDisplay()
         updateCallout()
     }
 
     // MARK: - State
 
-    private func applyAppearance() {
+    func applyAppearance() {
         let isDark = appearanceOverride
             ?? FullKeyboardPalette.isDark(traits: traitCollection)
         let next = FullKeyboardPalette(isDark: isDark, theme: keyboardTheme)
         // iOS's glass is the background, with or without a theme: a theme colours the keys.
-        backgroundColor = drawsBackdrop ? next.backdrop : .clear
+        // In one-handed Duo mode, a 1% wash keeps empty canvas areas interactive on iOS 27 remote views.
+        backgroundColor = drawsBackdrop ? next.backdrop : (isDuoOneHandedActive ? UIColor.systemBackground.withAlphaComponent(0.01) : .clear)
         stripView.inSystemPlatter = !drawsBackdrop
         guard next != palette || !didApplyPalette else { return }
         didApplyPalette = true
@@ -1177,8 +1199,8 @@ final class FullKeyboardView: UIView {
     /// or a notice, or a dictation, the emoji panel or the style menu is up.
     private func takesBarHold(at point: CGPoint) -> Bool {
         let m = engine.layout.metrics
-        let bar = CGRect(x: 0, y: appliedLift, width: bounds.width, height: m.stripTop + m.stripHeight)
-        guard bar.contains(point), !showsRecording, emojiPanel == nil, styleMenu == nil,
+        let bar = CGRect(x: plane.frame.minX, y: plane.frame.minY, width: plane.frame.width, height: m.stripTop + m.stripHeight)
+        guard !isEditingDuoLayout, bar.contains(point), !showsRecording, emojiPanel == nil, styleMenu == nil,
               !(showsFullAccessHint && !model.hasFullAccess), vocabularyNotice == nil, stoppedNotice == nil, translationNotice == nil,
               modelNotice == nil
         else { return false }

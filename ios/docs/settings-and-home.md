@@ -69,11 +69,13 @@ list starts at the top. The pages, one file each in `HEXMobile/Settings/`
   Korean keyboard (두벌식), Swipe typing in more languages and German spatial autocorrect
   (greyed, its value kept, unless Autocorrect and Spatial autocorrect are on); **Keyboard
   layout**: Comma and period keys, Dvorak punctuation keys, Quick accents, ABC under the
-  emoji key, Key colors (its Color menu below the switch while it's on) and Join the
-  keyboard when unfolded (only on a foldable iPhone, `FullKeyboardView.isFoldable`);
+  emoji key, Key colors (its Color menu below the switch while it's on), Join the
+  keyboard when unfolded and One-handed Duo layout (both only on a foldable iPhone,
+  `FullKeyboardView.isFoldable`, mutually exclusive; Reset one-handed layout below the
+  switch while it's on);
   **Typing**: Adaptive touch (its status and Reset touch learning below the switch),
   Two-thumb selection, Delete swiped words letter by letter, Hide word suggestions, Emoji
-  shortcodes and Learn each language separately. 21 switches, 20 on an iPhone that doesn't fold.
+  shortcodes and Learn each language separately. 22 switches, 20 on an iPhone that doesn't fold.
   Last, **Send feedback**, for testers to say how an experiment went (only with a report key).
 
 Simulator scenes: `--snap-state settings-home` (ready), `settings-whats-new` (Home with What's new open), `setup` (keyboard

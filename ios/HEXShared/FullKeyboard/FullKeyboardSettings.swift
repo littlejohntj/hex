@@ -64,6 +64,9 @@ struct FullKeyboardSettings {
     /// Simulator scenes pass `--join-unfolded-keyboard on` (or `off`) for Settings ›
     /// Labs › Join the keyboard when unfolded.
     static let joinUnfoldedKeyboardLaunchArgument = "--join-unfolded-keyboard"
+    /// Simulator scenes pass `--duo-one-handed on` (or `off`) for Settings ›
+    /// Labs › One-handed Duo layout.
+    static let duoOneHandedLayoutLaunchArgument = "--duo-one-handed"
     /// Simulator scenes pass `--experiment-dvorak-punctuation` for Settings › Labs ›
     /// Dvorak punctuation keys.
     static let dvorakPunctuationLaunchArgument = "--experiment-dvorak-punctuation"
@@ -101,6 +104,7 @@ struct FullKeyboardSettings {
         static let keyFlicks = "settings.keyboardKeyFlicks"
         static let dictationBarAutoStart = "settings.dictationBarAutoStart"
         static let joinKeyboardWhenUnfolded = "experiments.joinKeyboardWhenUnfolded"
+        static let duoOneHandedLayout = "experiments.duoOneHandedLayout"
         static let dvorakPunctuation = "experiments.dvorakPunctuation"
         static let commaPeriodKeys = "experiments.commaPeriodKeys"
         static let quickAccents = "experiments.quickAccents"
@@ -373,6 +377,14 @@ struct FullKeyboardSettings {
         nonmutating set { defaults?.set(newValue, forKey: Key.joinKeyboardWhenUnfolded) }
     }
 
+    /// Settings › Labs › One-handed Duo layout (off by default): on the iPhone Duo unfolded,
+    /// draws a resizable one-handed keyboard with left/right hand switching and live drag/resize
+    /// adjustment. Stored as `experiments.duoOneHandedLayout`.
+    var duoOneHandedLayout: Bool {
+        get { defaults?.bool(forKey: Key.duoOneHandedLayout) ?? false }
+        nonmutating set { defaults?.set(newValue, forKey: Key.duoOneHandedLayout) }
+    }
+
     /// Settings › Labs › Dvorak punctuation keys (off by default): English's Dvorak
     /// letters gain comma and period on row 1, ahead of P, and a semicolon left of the space
     /// bar, which type `<`, `>` and `:` with shift. Stored as `experiments.dvorakPunctuation`.
@@ -498,6 +510,13 @@ struct FullKeyboardSettings {
             switch arguments[index + 1] {
             case "on": joinsKeyboardWhenUnfolded = true
             case "off": joinsKeyboardWhenUnfolded = false
+            default: break
+            }
+        }
+        if let index = arguments.firstIndex(of: Self.duoOneHandedLayoutLaunchArgument), index + 1 < arguments.count {
+            switch arguments[index + 1] {
+            case "on": duoOneHandedLayout = true
+            case "off": duoOneHandedLayout = false
             default: break
             }
         }

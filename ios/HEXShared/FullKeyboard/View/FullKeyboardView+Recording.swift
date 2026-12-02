@@ -138,7 +138,10 @@ extension FullKeyboardView {
     /// neither the keyboard nor the keys move.
     var recordingPanelFrame: CGRect {
         let m = engine.layout.metrics
-        return CGRect(x: 0, y: m.stripTop + appliedLift, width: bounds.width, height: m.stripHeight)
+        let originX = plane.frame.width > 0 ? plane.frame.minX : 0
+        let originY = plane.frame.width > 0 ? plane.frame.minY : appliedLift
+        let panelWidth = plane.frame.width > 0 ? plane.frame.width : bounds.width
+        return CGRect(x: originX, y: originY + m.stripTop, width: panelWidth, height: m.stripHeight)
     }
 
     private func fade(

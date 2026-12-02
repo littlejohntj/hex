@@ -397,11 +397,13 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
         phoneSize: KeyboardPhoneSize = .regular,
         pad: KeyboardPadPlacement? = nil,
         numberRow: Bool = false,
-        joinsUnfoldedKeyboard: Bool = false
+        joinsUnfoldedKeyboard: Bool = false,
+        duoOneHanded: Bool = false
     ) -> KeyboardMetrics {
         let rows = letterRows(
             orientation, innerWidth: innerWidth, posture: posture, windowInset: windowInset,
-            phoneSize: phoneSize, pad: pad, joinsUnfoldedKeyboard: joinsUnfoldedKeyboard
+            phoneSize: phoneSize, pad: pad, joinsUnfoldedKeyboard: joinsUnfoldedKeyboard,
+            duoOneHanded: duoOneHanded
         )
         return numberRow && pad == nil ? rows.withNumberRow() : rows
     }
@@ -432,9 +434,11 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
         windowInset: CGFloat,
         phoneSize: KeyboardPhoneSize,
         pad: KeyboardPadPlacement?,
-        joinsUnfoldedKeyboard: Bool
+        joinsUnfoldedKeyboard: Bool,
+        duoOneHanded: Bool
     ) -> KeyboardMetrics {
         if let pad { return .pad(pad, orientation: orientation) }
+        if duoOneHanded, posture == .unfoldedWide || posture == .unfoldedTall { return .duoOneHanded }
         let base: KeyboardMetrics
         if orientation == .landscape {
             if posture != .phone {
@@ -610,6 +614,8 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
     /// Settings › Labs › Join the keyboard when unfolded: the Duo unfolded upright
     /// draws one keyboard rather than Apple's split one.
     let joinsUnfoldedKeyboard: Bool
+    /// Settings › Labs › One-handed Duo layout: resizable single-hand keyboard on unfolded Duo.
+    let duoOneHanded: Bool
     /// Settings › Labs › Dvorak punctuation keys: English's Dvorak letters gain comma
     /// and period on row 1 and a semicolon by the space bar. False on every other arrangement,
     /// and on a docked iPad, so those layouts are the same with the experiment on or off.
@@ -649,6 +655,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         pad: KeyboardPadPlacement? = nil,
         numberRow: Bool = false,
         joinsUnfoldedKeyboard: Bool = false,
+        duoOneHanded: Bool = false,
         dvorakPunctuation: Bool = false,
         commaPeriodKeys: Bool = false,
         availableHeight: CGFloat? = nil
@@ -670,6 +677,8 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         self.language = language
         self.posture = posture
         self.joinsUnfoldedKeyboard = joinsUnfoldedKeyboard
+        let activeDuoOneHanded = duoOneHanded && pad == nil && (posture == .unfoldedWide || posture == .unfoldedTall)
+        self.duoOneHanded = activeDuoOneHanded
         // Apple's own keys stand in for these on every other arrangement, and docked on an iPad.
         self.dvorakPunctuation = dvorakPunctuation && pad?.isDocked != true && letters == .dvorak
         // An iPhone's letters page in a text field only (not web search, whose `.` is Apple's),
@@ -679,9 +688,9 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         let innerWidth = width - 2 * self.horizontalInset
         var metrics = KeyboardMetrics.for(
             orientation, innerWidth: innerWidth, posture: posture, windowInset: windowInset, phoneSize: phoneSize, pad: pad,
-            numberRow: numberRow, joinsUnfoldedKeyboard: joinsUnfoldedKeyboard
+            numberRow: numberRow, joinsUnfoldedKeyboard: joinsUnfoldedKeyboard, duoOneHanded: activeDuoOneHanded
         )
-        if let availableHeight { metrics = metrics.fitted(toHeight: availableHeight) }
+        if let availableHeight { metrics = activeDuoOneHanded ? metrics.scaledForDuoOneHanded(toHeight: availableHeight) : metrics.fitted(toHeight: availableHeight) }
         self.metrics = metrics
         if field.isNumberPad, metrics.pad == nil {
             padLetterWidth = nil
@@ -689,7 +698,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
             keys = Self.buildNumberPadKeys(
                 width: width, metrics: metrics, orientation: orientation, posture: posture, phoneSize: phoneSize,
                 decimal: field == .decimalPad, showsGlobe: showsGlobe, inset: self.horizontalInset, hexPlacement: hexPlacement,
-                joinsUnfoldedKeyboard: joinsUnfoldedKeyboard
+                joinsUnfoldedKeyboard: joinsUnfoldedKeyboard, duoOneHanded: activeDuoOneHanded
             )
             return
         }
@@ -705,7 +714,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
             return
         }
         padLetterWidth = nil
-        if posture.splitsKeyboard, orientation == .portrait, !joinsUnfoldedKeyboard {
+        if posture.splitsKeyboard, orientation == .portrait, !joinsUnfoldedKeyboard, !activeDuoOneHanded {
             let built = Self.buildSplitKeys(
                 width: width,
                 metrics: metrics,
@@ -734,7 +743,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
                 language: language,
                 letters: letters,
                 hexPlacement: hexPlacement,
-                joinedUnfoldedWide: joinsUnfoldedKeyboard && posture == .unfoldedWide && orientation == .portrait,
+                joinedUnfoldedWide: activeDuoOneHanded || (joinsUnfoldedKeyboard && posture == .unfoldedWide && orientation == .portrait),
                 dvorakPunctuation: self.dvorakPunctuation,
                 commaPeriodKeys: self.commaPeriodKeys
             )

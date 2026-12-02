@@ -67,21 +67,23 @@ nonisolated extension KeyboardLayout {
         showsGlobe: Bool,
         inset: CGFloat,
         hexPlacement: HexKeyPlacement,
-        joinsUnfoldedKeyboard: Bool = false
+        joinsUnfoldedKeyboard: Bool = false,
+        duoOneHanded: Bool = false
     ) -> [KeyboardKey] {
-        let split = posture.splitsKeyboard && orientation == .portrait && !joinsUnfoldedKeyboard
+        let split = posture.splitsKeyboard && orientation == .portrait && !joinsUnfoldedKeyboard && !duoOneHanded
         let gap = posture == .phone ? KeyboardNumberPad.gap : KeyboardNumberPad.duoGap
         let top = m.stripArea + m.keysTop
         let bottom = m.totalHeight - m.keysBottom
         let keyHeight = (bottom - top - 3 * gap) / 4
         // Columns: Apple's upright iPhone pad runs edge to edge; turned, its keycaps are centred;
-        // on the Duo split, its right half; elsewhere on the Duo, the letter keys' edges.
+        // on the Duo split, its right half; elsewhere on the Duo (and in one-handed Duo mode),
+        // the letter keys' edges.
         var columns: [(x: CGFloat, w: CGFloat)]
         if split {
             let w = KeyboardNumberPad.splitKeyWidth
             let x0 = width - inset - KeyboardNumberPad.splitRightMargin - 3 * w - 2 * gap
             columns = (0..<3).map { (x0 + CGFloat($0) * (w + gap), w) }
-        } else if orientation == .landscape || posture == .unfoldedWide {
+        } else if (orientation == .landscape || posture == .unfoldedWide) && !duoOneHanded {
             let w = KeyboardNumberPad.landscapeKeyWidth
             let x0 = ((width - 3 * w - 2 * gap) / 2).rounded()
             columns = (0..<3).map { (x0 + CGFloat($0) * (w + gap), w) }
